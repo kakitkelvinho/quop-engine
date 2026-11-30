@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import * as complex from "../src/complex.js";
 import { assertComplexClose } from "./helpers.js";
 
-const { add, mul, conj, abs2, expi } = complex;
+const { add, sub, mul, div, conj, abs2, expi } = complex;
 
 describe("complex.add", () => {
   test("adds componentwise", () => {
@@ -17,6 +17,46 @@ describe("complex.add", () => {
 
   test("zero is the identity", () => {
     assertComplexClose(add([3, 4], [0, 0]), [3, 4]);
+  });
+});
+
+describe("complex.sub", () => {
+  test("subtracts componentwise", () => {
+    assertComplexClose(sub([3, 4], [1, -2]), [2, 6]);
+  });
+
+  test("z − z = 0", () => {
+    assertComplexClose(sub([1.5, -2], [1.5, -2]), [0, 0]);
+  });
+
+  test("undoes add: (a + b) − b = a", () => {
+    /** @type {[number, number]} */ const a = [1.5, -2];
+    /** @type {[number, number]} */ const b = [0.25, 7];
+    assertComplexClose(sub(add(a, b), b), a);
+  });
+});
+
+describe("complex.div", () => {
+  test("(1 + 2i) / (3 + 4i) = 0.44 + 0.08i", () => {
+    assertComplexClose(div([1, 2], [3, 4]), [0.44, 0.08]);
+  });
+
+  test("1 / i = −i", () => {
+    assertComplexClose(div([1, 0], [0, 1]), [0, -1]);
+  });
+
+  test("one is the identity", () => {
+    assertComplexClose(div([3, 4], [1, 0]), [3, 4]);
+  });
+
+  test("undoes mul: (a · b) / b = a", () => {
+    /** @type {[number, number]} */ const a = [1.5, -2];
+    /** @type {[number, number]} */ const b = [0.25, 7];
+    assertComplexClose(div(mul(a, b), b), a);
+  });
+
+  test("dividing by zero throws RangeError", () => {
+    assert.throws(() => div([1, 1], [0, 0]), RangeError);
   });
 });
 
@@ -105,7 +145,9 @@ describe("purity", () => {
     /** @type {[number, number]} */ const a = [1, 2];
     /** @type {[number, number]} */ const b = [3, 4];
     add(a, b);
+    sub(a, b);
     mul(a, b);
+    div(a, b);
     conj(a);
     abs2(a);
     assert.deepEqual(a, [1, 2]);
@@ -116,7 +158,9 @@ describe("purity", () => {
     /** @type {[number, number]} */ const a = [1, 0];
     /** @type {[number, number]} */ const zero = [0, 0];
     assert.notEqual(add(a, zero), a);
+    assert.notEqual(sub(a, zero), a);
     assert.notEqual(mul(a, a), a);
+    assert.notEqual(div(a, a), a);
     assert.notEqual(conj([1, 0]), a);
   });
 });

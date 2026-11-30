@@ -86,6 +86,55 @@ export function identity(n) {
 }
 
 /**
+ * Build a matrix from nested rows (like `np.array([[a, b], [c, d]])`).
+ * Entries are Complex [re, im] or plain real numbers.
+ *   fromRows([[[1, 0], [0, 2]], [[0, -2], [1, 0]]])  // 2×2
+ *   fromRows([[1], [1.46]])                          // 2×1 column
+ * @param {(number | Complex)[][]} entries
+ * @returns {Matrix}
+ * @throws {RangeError} if rows have different lengths
+ */
+export function fromRows(entries) {
+  const rows = entries.length;
+  const cols = rows === 0 ? 0 : entries[0].length;
+  const out = zeros(rows, cols);
+  for (let i = 0; i < rows; i++) {
+    if (entries[i].length !== cols) {
+      throw new RangeError(
+        `fromRows: row ${i} has ${entries[i].length} entries, row 0 has ${cols}.`,
+      );
+    }
+    for (let j = 0; j < cols; j++) {
+      const z = entries[i][j];
+      const k = 2 * (i * cols + j);
+      if (typeof z === "number") {
+        out.data[k] = z;
+      } else {
+        out.data[k] = z[0];
+        out.data[k + 1] = z[1];
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Entry (i, j) as [re, im].
+ * @param {Matrix} A
+ * @param {number} i  row, 0 ≤ i < A.rows
+ * @param {number} j  column, 0 ≤ j < A.cols
+ * @returns {Complex}
+ * @throws {RangeError} if (i, j) is outside A
+ */
+export function get(A, i, j) {
+  if (!Number.isInteger(i) || !Number.isInteger(j) || i < 0 || j < 0 || i >= A.rows || j >= A.cols) {
+    throw new RangeError(`get: (${i}, ${j}) is outside a ${A.rows}x${A.cols} matrix.`);
+  }
+  const k = 2 * (i * A.cols + j);
+  return [A.data[k], A.data[k + 1]];
+}
+
+/**
  * Elementwise sum A + B.
  * @param {Matrix} A
  * @param {Matrix} B  same shape as A

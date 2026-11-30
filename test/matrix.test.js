@@ -8,7 +8,7 @@ import {
 } from "./helpers.js";
 
 const {
-  zeros, identity, add, sub, scale, matmul, dagger, kron, trace, commutator,
+  zeros, identity, fromRows, get, add, sub, scale, matmul, dagger, kron, trace, commutator,
 } = matrix;
 
 /** Expected error for shape problems: RangeError naming the function. */
@@ -58,6 +58,46 @@ describe("matrix.identity", () => {
   test("throws RangeError on invalid size", () => {
     assert.throws(() => identity(-2), { name: "RangeError" });
     assert.throws(() => identity(2.5), { name: "RangeError" });
+  });
+});
+
+describe("matrix.fromRows / matrix.get", () => {
+  test("builds the same matrix as the test helper (σy, M)", () => {
+    assertMatClose(fromRows([[0, [0, -1]], [[0, 1], 0]]), SY());
+    assertMatClose(fromRows([[[1, 2], [3, -1]], [[0, -2], [4, 0.5]]]), M());
+  });
+
+  test("a column vector has shape 2×1", () => {
+    const v = fromRows([[1], [1.46]]);
+    assert.equal(v.rows, 2);
+    assert.equal(v.cols, 1);
+    assertMatClose(v, mat([[1], [1.46]]));
+  });
+
+  test("get reads back every entry", () => {
+    const A = M();
+    assertComplexClose(get(A, 0, 0), [1, 2]);
+    assertComplexClose(get(A, 0, 1), [3, -1]);
+    assertComplexClose(get(A, 1, 0), [0, -2]);
+    assertComplexClose(get(A, 1, 1), [4, 0.5]);
+  });
+
+  test("ragged rows throw RangeError", () => {
+    assert.throws(() => fromRows([[1, 2], [3]]), { name: "RangeError" });
+  });
+
+  test("out-of-range index throws RangeError", () => {
+    const A = I2();
+    for (const [i, j] of [[2, 0], [0, 2], [-1, 0], [0.5, 0]]) {
+      assert.throws(() => get(A, i, j), { name: "RangeError" }, `(${i}, ${j})`);
+    }
+  });
+
+  test("does not mutate its input", () => {
+    /** @type {[number, number]} */ const z = [1, 2];
+    const rows = [[z, 0], [0, z]];
+    fromRows(rows);
+    assert.deepEqual(z, [1, 2]);
   });
 });
 

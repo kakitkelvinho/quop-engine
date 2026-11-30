@@ -29,6 +29,16 @@ export function add([re1, im1], [re2, im2]) {
 }
 
 /**
+ * Subtraction of two complex numbers.
+ * @param {Complex} a
+ * @param {Complex} b
+ * @returns {Complex} a - b
+ */
+export function sub([re1, im1], [re2, im2]) {
+  return [re1 - re2, im1 - im2];
+}
+
+/**
  * Product of two complex numbers.
  * (a + ib)(c + id) = (ac − bd) + i(ad + bc)
  * @param {Complex} a
@@ -37,6 +47,19 @@ export function add([re1, im1], [re2, im2]) {
  */
 export function mul([re1, im1], [re2, im2]) {
   return [re1 * re2 - im1 * im2, re1 * im2 + im1 * re2];
+}
+
+/**
+ * Division of two complex numbers.
+ * (a + ib)/(c + id) = (1/(c^2 + d^2)) * ((ac+bd)+ i(bc-ad))
+ * @param {Complex} a
+ * @param {Complex} b
+ * @returns {Complex} a / b
+ */
+export function div([re1, im1], [re2, im2]) {
+  const d = re2 * re2 + im2 * im2;
+  if (d === 0) throw new RangeError("div: division by zero");
+  return [(re1 * re2 + im1 * im2) / d, (im1 * re2 - re1 * im2) / d];
 }
 
 /**
