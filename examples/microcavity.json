@@ -1,0 +1,17 @@
+{
+  "laser": "Vitara",
+  "gdd_fs2": 2000,
+  "waist_um": 1,
+  "film": "MeLPPP",
+  "incident": "air",
+  "on": "glass",
+  "sample": [
+    { "repeat": 6, "layers": [["Ta2O5", 57.7], ["SiO2", 83.0]] },
+    ["Ta2O5", 57.7],
+    ["SiO2", 50],
+    ["MeLPPP", 35],
+    ["SiO2", 50],
+    { "repeat": 9, "layers": [["Ta2O5", 57.7], ["SiO2", 83.0]] },
+    ["Ta2O5", 57.7]
+  ]
+}

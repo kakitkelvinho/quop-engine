@@ -7,3 +7,6 @@
 
 export * as complex from "./complex.js";
 export * as matrix from "./matrix.js";
+export * as stack from "./stack.js";
+export * as pulse from "./pulse.js";
+export * as tmm from "./tmm.js";
