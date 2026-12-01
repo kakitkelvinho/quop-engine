@@ -18,7 +18,11 @@
 /** @typedef {import("./complex.js").Complex} Complex */
 
 /**
- * @typedef {string | number | Complex} MaterialSpec
+ * A refractive index: constant [n, k], or a function of the vacuum wavelength
+ * in nm returning [n, k] (dispersion). Resolve with indexAt().
+ * @typedef {Complex | ((lambda_nm: number) => Complex)} Index
+ *
+ * @typedef {string | number | Index} MaterialSpec
  * @typedef {[MaterialSpec, number]} LayerTuple
  * @typedef {{ repeat: number, layers: LayerSpec[] }} RepeatBlock
  * @typedef {LayerTuple | RepeatBlock} LayerSpec
@@ -26,17 +30,17 @@
 
 /**
  * One homogeneous layer, ready for the transfer matrix.
- * @typedef {{ name: string, n: Complex, d_nm: number }} Layer
+ * @typedef {{ name: string, n: Index, d_nm: number }} Layer
  */
 
 /**
- * @typedef {{ incident: Complex, substrate: Complex, layers: Layer[] }} Sample
+ * @typedef {{ incident: Index, substrate: Index, layers: Layer[] }} Sample
  */
 
 /**
- * Constant (non-dispersive) refractive indices, as [n, k].
+ * Built-in refractive indices, constant [n, k] unless a function of λ is given.
  * MeLPPP is a guess, real-only: it ignores the absorption band near 460 nm.
- * @type {Readonly<Record<string, Complex>>}
+ * @type {Readonly<Record<string, Index>>}
  */
 export const MATERIALS = Object.freeze({
   air: [1, 0],
@@ -47,36 +51,59 @@ export const MATERIALS = Object.freeze({
 });
 
 /**
- * Resolve a material to a complex refractive index [n, k].
- * @param {MaterialSpec} spec
- * @param {Readonly<Record<string, Complex>>} [materials]
+ * Check an [n, k] pair: n > 0, k ≥ 0 (absorbing).
+ * @param {Complex} nk
  * @returns {Complex}
  */
+function checkedIndex(nk) {
+  if (!(Array.isArray(nk) && nk.length === 2 && nk.every(Number.isFinite))) {
+    throw new TypeError(`refractiveIndex: can't read index ${JSON.stringify(nk)}`);
+  }
+  if (!(nk[0] > 0)) throw new RangeError(`refractiveIndex: n must be > 0, got ${nk[0]}`);
+  if (nk[1] < 0) throw new RangeError(`refractiveIndex: k must be ≥ 0 (absorbing), got ${nk[1]}`);
+  return [nk[0], nk[1]];
+}
+
+/**
+ * Resolve a material to an Index: a checked constant [n, k], or the function
+ * itself (checked each time it is evaluated, see indexAt).
+ * @param {MaterialSpec} spec
+ * @param {Readonly<Record<string, Index>>} [materials]
+ * @returns {Index}
+ */
 export function refractiveIndex(spec, materials = MATERIALS) {
+  if (typeof spec === "function") return spec;
   if (typeof spec === "number") {
     if (!(spec > 0)) throw new RangeError(`refractiveIndex: n must be > 0, got ${spec}`);
     return [spec, 0];
   }
-  if (Array.isArray(spec) && spec.length === 2 && spec.every(Number.isFinite)) {
-    if (!(spec[0] > 0)) throw new RangeError(`refractiveIndex: n must be > 0, got ${spec[0]}`);
-    if (spec[1] < 0) throw new RangeError(`refractiveIndex: k must be ≥ 0 (absorbing), got ${spec[1]}`);
-    return [spec[0], spec[1]];
-  }
+  if (Array.isArray(spec)) return checkedIndex(spec);
   if (typeof spec === "string") {
     if (!Object.hasOwn(materials, spec)) {
       const known = Object.keys(materials).join(", ");
       throw new RangeError(`refractiveIndex: unknown material "${spec}" (known: ${known})`);
     }
-    const [n, k] = materials[spec];
-    return [n, k];
+    const m = materials[spec];
+    return typeof m === "function" ? m : [m[0], m[1]];
   }
   throw new TypeError(`refractiveIndex: can't read material ${JSON.stringify(spec)}`);
 }
 
 /**
+ * The complex index [n, k] at a vacuum wavelength. Constants pass through;
+ * a function is evaluated and checked (n > 0, k ≥ 0).
+ * @param {Index} index
+ * @param {number} lambda_nm
+ * @returns {Complex}
+ */
+export function indexAt(index, lambda_nm) {
+  return typeof index === "function" ? checkedIndex(index(lambda_nm)) : index;
+}
+
+/**
  * Flatten a layer list, expanding repeat blocks (which may nest).
  * @param {LayerSpec[]} specs
- * @param {Readonly<Record<string, Complex>>} [materials]
+ * @param {Readonly<Record<string, Index>>} [materials]
  * @returns {Layer[]}
  */
 export function expandLayers(specs, materials = MATERIALS) {
@@ -96,7 +123,7 @@ export function expandLayers(specs, materials = MATERIALS) {
         throw new RangeError(`expandLayers: repeat must be a whole number ≥ 1, got ${repeat}`);
       }
       const block = expandLayers(layers, materials);
-      for (let i = 0; i < repeat; i++) out.push(...block.map((l) => ({ ...l, n: /** @type {Complex} */ ([...l.n]) })));
+      for (let i = 0; i < repeat; i++) out.push(...block.map((l) => ({ ...l, n: typeof l.n === "function" ? l.n : /** @type {Complex} */ ([...l.n]) })));
     } else {
       throw new TypeError(`expandLayers: can't read layer ${JSON.stringify(spec)}`);
     }
@@ -107,7 +134,7 @@ export function expandLayers(specs, materials = MATERIALS) {
 /**
  * Read a whole sample description.
  * @param {{ incident?: MaterialSpec, on?: MaterialSpec, sample: LayerSpec[] }} spec
- * @param {Readonly<Record<string, Complex>>} [materials]
+ * @param {Readonly<Record<string, Index>>} [materials]
  * @returns {Sample}
  */
 export function parseSample(spec, materials = MATERIALS) {

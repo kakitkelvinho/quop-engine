@@ -14,6 +14,7 @@
 // Use complex.js and matrix.js from this package, not mathjs.
 import * as complex from "./complex.js";
 import * as matrix from "./matrix.js";
+import { indexAt } from "./stack.js";
 
 /** @typedef {import("./complex.js").Complex} Complex */
 /** @typedef {import("./matrix.js").Matrix} Matrix */
@@ -51,7 +52,7 @@ export function layerMatrix(n, d_nm, lambda_nm) {
  */
 export function stackMatrix(layers, lambda_nm) {
   const matrixFromLayers = layers.map(({ n, d_nm }) =>
-    layerMatrix(n, d_nm, lambda_nm),
+    layerMatrix(indexAt(n, lambda_nm), d_nm, lambda_nm),
   );
   return matrixFromLayers.reduce(
     (M, Mj) => matrix.matmul(M, Mj),
@@ -69,7 +70,7 @@ export function stackMatrix(layers, lambda_nm) {
  */
 function fieldsAtTop(layers, substrate, lambda_nm) {
   const M = stackMatrix(layers, lambda_nm);
-  const column = matrix.fromRows([[1], [substrate]]);
+  const column = matrix.fromRows([[1], [indexAt(substrate, lambda_nm)]]);
   const EH = matrix.matmul(M, column);
   return [matrix.get(EH, 0, 0), matrix.get(EH, 1, 0)];
 }
@@ -85,8 +86,9 @@ function fieldsAtTop(layers, substrate, lambda_nm) {
  */
 function incidentAndReflected(sample, lambda_nm) {
   const [E0, H0] = fieldsAtTop(sample.layers, sample.substrate, lambda_nm);
-  const nE0 = complex.mul(sample.incident, E0);
-  const twoN = complex.mul([2, 0], sample.incident);
+  const nIn = indexAt(sample.incident, lambda_nm);
+  const nE0 = complex.mul(nIn, E0);
+  const twoN = complex.mul([2, 0], nIn);
   return {
     Ei: complex.div(complex.add(nE0, H0), twoN),
     Er: complex.div(complex.sub(nE0, H0), twoN),
@@ -129,11 +131,41 @@ export function fieldAtTop(sample, index, lambda_nm) {
 }
 
 /**
+ * Complex field E(z) / E_inc inside layer `index`, at depth z_nm below its top
+ * face (0 ≤ z ≤ d). z = 0 is fieldAtTop's field. Same e^{−iωt} convention, so
+ * |result|² is the local intensity enhancement, and the phase is usable for
+ * coherent sums.
  * @param {Sample} sample
+ * @param {number} index  layer, 0…layers.length − 1
+ * @param {number} z_nm
+ * @param {number} lambda_nm
+ * @returns {Complex}
+ */
+export function fieldInLayer(sample, index, z_nm, lambda_nm) {
+  if (!Number.isInteger(index) || index < 0 || index >= sample.layers.length) {
+    throw new RangeError(
+      `fieldInLayer: index must be a whole number in 0…${sample.layers.length - 1}, got ${index}.`,
+    );
+  }
+  const layer = sample.layers[index];
+  if (!(z_nm >= 0 && z_nm <= layer.d_nm)) {
+    throw new RangeError(`fieldInLayer: z must be in 0…${layer.d_nm} nm, got ${z_nm}.`);
+  }
+  // Fields at depth z = (the remaining d − z of this layer, then the layers
+  // below) acting on the unit transmitted wave.
+  const below = [{ ...layer, d_nm: layer.d_nm - z_nm }, ...sample.layers.slice(index + 1)];
+  const [E] = fieldsAtTop(below, sample.substrate, lambda_nm);
+  const { Ei } = incidentAndReflected(sample, lambda_nm);
+  return complex.div(E, Ei);
+}
+
+/**
+ * @param {Sample} sample
+ * @param {number} lambda_nm
  * @param {string} who
  */
-function requireLosslessEnds(sample, who) {
-  if (sample.incident[1] !== 0 || sample.substrate[1] !== 0) {
+function requireLosslessEnds(sample, lambda_nm, who) {
+  if (indexAt(sample.incident, lambda_nm)[1] !== 0 || indexAt(sample.substrate, lambda_nm)[1] !== 0) {
     throw new RangeError(`${who}: incident medium and substrate must have k = 0`);
   }
 }
@@ -147,9 +179,9 @@ function requireLosslessEnds(sample, who) {
  * @returns {number}
  */
 export function transmittance(sample, lambda_nm) {
-  requireLosslessEnds(sample, "transmittance");
+  requireLosslessEnds(sample, lambda_nm, "transmittance");
   const { Ei } = incidentAndReflected(sample, lambda_nm);
-  return (sample.substrate[0] / sample.incident[0]) * (1 / complex.abs2(Ei));
+  return (indexAt(sample.substrate, lambda_nm)[0] / indexAt(sample.incident, lambda_nm)[0]) * (1 / complex.abs2(Ei));
 }
 
 /**
