@@ -19,6 +19,7 @@ import { indexAt } from "./stack.js";
 /** @typedef {import("./complex.js").Complex} Complex */
 /** @typedef {import("./matrix.js").Matrix} Matrix */
 /** @typedef {import("./stack.js").Layer} Layer */
+/** @typedef {import("./stack.js").Index} Index */
 /** @typedef {import("./stack.js").Sample} Sample */
 
 /**
@@ -64,7 +65,7 @@ export function stackMatrix(layers, lambda_nm) {
  * Steps 1–2: [E, H] at the top face of `layers`, for a unit transmitted wave
  * below them, [E; H] = M · [1; n_sub].
  * @param {Layer[]} layers
- * @param {Complex} substrate
+ * @param {Index} substrate
  * @param {number} lambda_nm
  * @returns {[Complex, Complex]} [E, H]
  */
