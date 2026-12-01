@@ -93,7 +93,7 @@ export function expandLayers(specs, materials = MATERIALS) {
         throw new RangeError(`expandLayers: repeat must be a whole number ≥ 1, got ${repeat}`);
       }
       const block = expandLayers(layers, materials);
-      for (let i = 0; i < repeat; i++) out.push(...block.map((l) => ({ ...l, n: [...l.n] })));
+      for (let i = 0; i < repeat; i++) out.push(...block.map((l) => ({ ...l, n: /** @type {Complex} */ ([...l.n]) })));
     } else {
       throw new TypeError(`expandLayers: can't read layer ${JSON.stringify(spec)}`);
     }

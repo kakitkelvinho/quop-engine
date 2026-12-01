@@ -58,22 +58,49 @@ export function stackMatrix(layers, lambda_nm) {
 }
 
 /**
+ * Steps 1–2: [E, H] at the top face of `layers`, for a unit transmitted wave
+ * below them, [E; H] = M · [1; n_sub].
+ * @param {Layer[]} layers
+ * @param {Complex} substrate
+ * @param {number} lambda_nm
+ * @returns {[Complex, Complex]} [E, H]
+ */
+function fieldsAtTop(layers, substrate, lambda_nm) {
+  const M = stackMatrix(layers, lambda_nm);
+  const column = matrix.fromRows([[1], [substrate]]);
+  const EH = matrix.matmul(M, column);
+  return [matrix.get(EH, 0, 0), matrix.get(EH, 1, 0)];
+}
+
+/**
+ * Step 3: split the fields at the sample's top surface into the incident and
+ * reflected waves, from E₀ = Eᵢ + Eᵣ and H₀ = n_in (Eᵢ − Eᵣ):
+ *     Eᵢ = (n_in E₀ + H₀) / (2 n_in),   Eᵣ = (n_in E₀ − H₀) / (2 n_in)
+ * Amplitudes are relative to a unit transmitted wave, so t = 1 / Eᵢ.
+ * @param {Sample} sample
+ * @param {number} lambda_nm
+ * @returns {{ Ei: Complex, Er: Complex }}
+ */
+function incidentAndReflected(sample, lambda_nm) {
+  const [E0, H0] = fieldsAtTop(sample.layers, sample.substrate, lambda_nm);
+  const nE0 = complex.mul(sample.incident, E0);
+  const twoN = complex.mul([2, 0], sample.incident);
+  return {
+    Ei: complex.div(complex.add(nE0, H0), twoN),
+    Er: complex.div(complex.sub(nE0, H0), twoN),
+  };
+}
+
+/**
  * Reflectance |r|² of the whole sample, light arriving from the incident side.
+ * r = Eᵣ / Eᵢ.
  * @param {Sample} sample
  * @param {number} lambda_nm
  * @returns {number}
  */
 export function reflectance(sample, lambda_nm) {
-  const M = stackMatrix(sample.layers, lambda_nm);
-  const column = matrix.fromRows([[1], [sample.substrate]]);
-  const EH = matrix.matmul(M, column);
-  const E0 = matrix.get(EH, 0, 0);
-  const H0 = matrix.get(EH, 1, 0);
-  const nE0 = complex.mul(sample.incident, E0);
-  const top = complex.sub(nE0, H0);
-  const bottom = complex.add(nE0, H0);
-  const R = complex.abs2(complex.div(top, bottom));
-  return R;
+  const { Ei, Er } = incidentAndReflected(sample, lambda_nm);
+  return complex.abs2(complex.div(Er, Ei));
 }
 
 /**
@@ -90,17 +117,54 @@ export function fieldAtTop(sample, index, lambda_nm) {
       `fieldAtTop: index must be a whole number in 0…${sample.layers.length}, got ${index}.`,
     );
   }
-  const Mi = stackMatrix(sample.layers.slice(index), lambda_nm);
-  const M = stackMatrix(sample.layers, lambda_nm);
-  const column = matrix.fromRows([[1], [sample.substrate]]);
-  const EHi = matrix.matmul(Mi, column);
-  const EH0 = matrix.matmul(M, column);
-  const Ei = matrix.get(EHi, 0, 0);
-  const E0 = matrix.get(EH0, 0, 0);
-  const H0 = matrix.get(EH0, 1, 0);
-  const top = complex.add(complex.mul(sample.incident, E0), H0);
-  const bottom = complex.mul([2, 0], sample.incident);
+  const [E] = fieldsAtTop(
+    sample.layers.slice(index),
+    sample.substrate,
+    lambda_nm,
+  );
+  const { Ei } = incidentAndReflected(sample, lambda_nm);
+  return complex.abs2(complex.div(E, Ei));
+}
 
-  const Einc = complex.div(top, bottom);
-  return complex.abs2(complex.div(Ei, Einc));
+/**
+ * Transmittance into the substrate, T = (n_sub / n_in) |t|², with t = 1 / E_inc
+ * (E_inc = Ei from incidentAndReflected). Real n only, so
+ * R + T = 1.
+ * @param {Sample} sample
+ * @param {number} lambda_nm
+ * @returns {number}
+ */
+export function transmittance(sample, lambda_nm) {
+  const { Ei } = incidentAndReflected(sample, lambda_nm);
+  return (sample.substrate[0] / sample.incident[0]) * (1 / complex.abs2(Ei));
+}
+
+/**
+ * R(λ) and T(λ) on an evenly spaced grid λmin, λmin + step, … up to and
+ * including λmax (watch floating-point rounding on the last point).
+ * Throws RangeError unless 0 < λmin ≤ λmax and step > 0.
+ * @param {Sample} sample
+ * @param {number} lambdaMin_nm
+ * @param {number} lambdaMax_nm
+ * @param {number} step_nm
+ * @returns {{ lambda_nm: number, R: number, T: number }[]}
+ */
+export function spectrum(sample, lambdaMin_nm, lambdaMax_nm, step_nm) {
+  if (!(lambdaMin_nm > 0 && lambdaMax_nm >= lambdaMin_nm && step_nm > 0)) {
+    throw new RangeError(
+      "spectrum: please specify the correct bounds for wavelengths!",
+    );
+  }
+  const count = Math.floor((lambdaMax_nm - lambdaMin_nm) / step_nm + 1e-9) + 1;
+
+  const out = [];
+  for (let i = 0; i < count; i++) {
+    const lambda_nm = lambdaMin_nm + i * step_nm;
+    out.push({
+      lambda_nm,
+      R: reflectance(sample, lambda_nm),
+      T: transmittance(sample, lambda_nm),
+    });
+  }
+  return out;
 }
