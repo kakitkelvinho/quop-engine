@@ -90,3 +90,21 @@ export function abs2([re, im]) {
 export function expi(theta) {
   return [Math.cos(theta), Math.sin(theta)];
 }
+
+/**
+ * Complex cosine: cos(a + ib) = cos a cosh b − i sin a sinh b.
+ * @param {Complex} z
+ * @returns {Complex} cos z
+ */
+export function cos([a, b]) {
+  return [Math.cos(a) * Math.cosh(b), -Math.sin(a) * Math.sinh(b)];
+}
+
+/**
+ * Complex sine: sin(a + ib) = sin a cosh b + i cos a sinh b.
+ * @param {Complex} z
+ * @returns {Complex} sin z
+ */
+export function sin([a, b]) {
+  return [Math.sin(a) * Math.cosh(b), Math.cos(a) * Math.sinh(b)];
+}

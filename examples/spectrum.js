@@ -2,7 +2,7 @@
 // Where are the stop band and the cavity mode?
 //   node examples/spectrum.js                                  # microcavity.json, 350–1000 nm
 //   node examples/spectrum.js path/to/sample.json [λmin λmax step]
-//   node examples/spectrum.js sample.json 350 1000 1 --csv     # lambda_nm,R,T,field
+//   node examples/spectrum.js sample.json 350 1000 1 --csv     # lambda_nm,R,T,A,field
 import { readFileSync } from "node:fs";
 import { parseSample, indexOfLayer } from "../src/stack.js";
 import { VITARA } from "../src/pulse.js";
@@ -25,8 +25,8 @@ const sp = spectrum(sample, lmin, lmax, step).map((p) => ({
 }));
 
 if (csv) {
-  console.log("lambda_nm,R,T,field");
-  for (const p of sp) console.log(`${p.lambda_nm},${p.R},${p.T},${p.field}`);
+  console.log("lambda_nm,R,T,A,field");
+  for (const p of sp) console.log(`${p.lambda_nm},${p.R},${p.T},${p.A},${p.field}`);
   process.exit(0);
 }
 

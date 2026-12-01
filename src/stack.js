@@ -12,7 +12,8 @@
 //     ]
 //   }
 // Each layer is [material, thickness in nm]. A material is a name from
-// MATERIALS, a real number (n) or a complex [n, k] pair.
+// MATERIALS, a real number (n) or a complex [n, k] pair (N = n + ik, k ≥ 0
+// absorbs).
 
 /** @typedef {import("./complex.js").Complex} Complex */
 
@@ -57,6 +58,8 @@ export function refractiveIndex(spec, materials = MATERIALS) {
     return [spec, 0];
   }
   if (Array.isArray(spec) && spec.length === 2 && spec.every(Number.isFinite)) {
+    if (!(spec[0] > 0)) throw new RangeError(`refractiveIndex: n must be > 0, got ${spec[0]}`);
+    if (spec[1] < 0) throw new RangeError(`refractiveIndex: k must be ≥ 0 (absorbing), got ${spec[1]}`);
     return [spec[0], spec[1]];
   }
   if (typeof spec === "string") {

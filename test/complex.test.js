@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import * as complex from "../src/complex.js";
 import { assertComplexClose } from "./helpers.js";
 
-const { add, sub, mul, div, conj, abs2, expi } = complex;
+const { add, sub, mul, div, conj, abs2, expi, cos, sin } = complex;
 
 describe("complex.add", () => {
   test("adds componentwise", () => {
@@ -162,5 +162,34 @@ describe("purity", () => {
     assert.notEqual(mul(a, a), a);
     assert.notEqual(div(a, a), a);
     assert.notEqual(conj([1, 0]), a);
+  });
+});
+
+describe("complex.cos / complex.sin", () => {
+  test("real argument matches Math.cos / Math.sin", () => {
+    assertComplexClose(cos([0.7, 0]), [Math.cos(0.7), 0]);
+    assertComplexClose(sin([0.7, 0]), [Math.sin(0.7), 0]);
+  });
+  test("cos(ib) = cosh b and sin(ib) = i sinh b", () => {
+    assertComplexClose(cos([0, 1.3]), [Math.cosh(1.3), 0]);
+    assertComplexClose(sin([0, 1.3]), [0, Math.sinh(1.3)]);
+  });
+  test("cos² z + sin² z = 1", () => {
+    const z = /** @type {[number, number]} */ ([0.8, -1.7]);
+    assertComplexClose(add(mul(cos(z), cos(z)), mul(sin(z), sin(z))), [1, 0]);
+  });
+  test("cos(−z) = cos z and sin(−z) = −sin z", () => {
+    const z = /** @type {[number, number]} */ ([0.8, -1.7]);
+    const mz = /** @type {[number, number]} */ ([-0.8, 1.7]);
+    assertComplexClose(cos(mz), cos(z));
+    assertComplexClose(sin(mz), mul([-1, 0], sin(z)));
+  });
+  test("sin(z + w) = sin z cos w + cos z sin w", () => {
+    const z = /** @type {[number, number]} */ ([0.3, 0.4]);
+    const w = /** @type {[number, number]} */ ([1.1, -0.6]);
+    assertComplexClose(
+      sin(add(z, w)),
+      add(mul(sin(z), cos(w)), mul(cos(z), sin(w))),
+    );
   });
 });
