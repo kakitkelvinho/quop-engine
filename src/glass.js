@@ -16,14 +16,9 @@ const C_m_s = 299_792_458;
  * @typedef {{ kind: "ghosh", A: number, B: number, C_um2: number, D: number, E_um2: number }} GhoshTerms
  */
 /**
- * A material with no index fit: its GDD and TOD per mm, valid only near
- * `at_nm`. `dispersionPerMm` returns them at any wavelength.
- * @typedef {{ kind: "fixed", gddPerMm_fs2: number, todPerMm_fs3: number, at_nm: number }} FixedTerms
- */
-/**
  * @typedef {{
  *   id: string, label: string, source: string,
- *   terms: SellmeierTerms | GhoshTerms | FixedTerms
+ *   terms: SellmeierTerms | GhoshTerms
  * }} Glass
  */
 /** @typedef {{ gdd_fs2: number, tod_fs3: number }} Dispersion */
@@ -85,16 +80,6 @@ export const GLASSES = /** @type {readonly Readonly<Glass>[]} */ (Object.freeze(
     source: "CDGM Zemax catalogue 2022-06, via refractiveindex.info (specs/cdgm/optical/D-ZLAF52LA); valid 0.365–2.325 µm",
     terms: { kind: "sellmeier", B: [1.88205933, 0.302908859, 1.2538738], C_um2: [0.00984915169, 0.0406191391, 95.893604] },
   },
-  {
-    // refractiveindex.info has only tabulated TGG data (Franta et al. 2025,
-    // Schlarb and Sugg 1994), no Sellmeier fit. The single-term fit in the
-    // literature misses these values by 5% in GDD and 8% in TOD, so TGG stays
-    // fixed at 795 nm until a fit that matches is published.
-    id: "TGG",
-    label: "TGG",
-    source: "From D. Franta et al., Opt. Laser Technol. 181, 111916 (2025), via refractiveindex.info; per mm at 795 nm only",
-    terms: { kind: "fixed", gddPerMm_fs2: 170, todPerMm_fs3: 94, at_nm: 795 },
-  },
 ].map((g) => freeze(/** @type {Glass} */ (g)))));
 
 /**
@@ -117,10 +102,9 @@ function resolve(material) {
 }
 
 /**
- * Refractive index; null for a material stored only as GDD and TOD.
  * @param {Glass | string} material  a `GLASSES` entry or its id
  * @param {number} lambda_um
- * @returns {number | null}
+ * @returns {number}
  */
 export function refractiveIndex(material, lambda_um) {
   const t = resolve(material).terms;
@@ -130,8 +114,7 @@ export function refractiveIndex(material, lambda_um) {
     for (let i = 0; i < t.B.length; i++) n2 += (t.B[i] * l2) / (l2 - t.C_um2[i]);
     return Math.sqrt(n2);
   }
-  if (t.kind === "ghosh") return Math.sqrt(t.A + (t.B * l2) / (l2 - t.C_um2) + (t.D * l2) / (l2 - t.E_um2));
-  return null;
+  return Math.sqrt(t.A + (t.B * l2) / (l2 - t.C_um2) + (t.D * l2) / (l2 - t.E_um2));
 }
 
 /**
@@ -142,11 +125,9 @@ export function refractiveIndex(material, lambda_um) {
  */
 export function dispersionPerMm(material, lambda_nm) {
   const glass = resolve(material);
-  const t = glass.terms;
-  if (t.kind === "fixed") return { gdd_fs2: t.gddPerMm_fs2, tod_fs3: t.todPerMm_fs3 };
   const l_um = lambda_nm / 1000;
   const h_um = 0.004;
-  const n = (/** @type {number} */ x) => /** @type {number} */ (refractiveIndex(glass, x));
+  const n = (/** @type {number} */ x) => refractiveIndex(glass, x);
   const [m2, m1, p0, p1, p2] = [n(l_um - 2 * h_um), n(l_um - h_um), n(l_um), n(l_um + h_um), n(l_um + 2 * h_um)];
   const n2_perUm2 = (-m2 + 16 * m1 - 30 * p0 + 16 * p1 - p2) / (12 * h_um * h_um);
   const n3_perUm3 = (p2 - 2 * p1 + 2 * m1 - m2) / (2 * h_um ** 3);

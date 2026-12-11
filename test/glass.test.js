@@ -17,7 +17,6 @@ const WRITE_UP = [
   ["quartz-o", 1.538, 43, 31],
   ["calcite-e", 1.482, 41, 21],
   ["D-ZLAF52LA", null, 122, 76],
-  ["TGG", null, 170, 94],
 ];
 
 describe("glass", () => {
@@ -28,7 +27,7 @@ describe("glass", () => {
 
   test("3: n at 795 nm for the 7 fitted materials, write-up table within 0.1%", () => {
     for (const [id, n] of WRITE_UP) {
-      if (n !== null) close(/** @type {number} */ (refractiveIndex(id, 0.795)), n, 0.001, `${id} n`);
+      if (n !== null) close(refractiveIndex(id, 0.795), n, 0.001, `${id} n`);
     }
   });
 
@@ -56,10 +55,10 @@ describe("glass", () => {
     assert.ok(d.tod_fs3 > 1210 && d.tod_fs3 < 1300, `TOD ${d.tod_fs3}`);
   });
 
-  test("typed elements add as given; a fixed material has no index", () => {
-    const d = totalDispersion([{ gdd_fs2: 500, tod_fs3: 400 }, { material: "TGG", thickness_mm: 2 }], 795);
-    assert.deepEqual(d, { gdd_fs2: 840, tod_fs3: 588 });
-    assert.equal(refractiveIndex("TGG", 0.795), null);
+  test("typed elements add as given", () => {
+    const d = totalDispersion([{ gdd_fs2: 500, tod_fs3: 400 }, { material: "N-BK7", thickness_mm: 10 }], 795);
+    const bk7 = dispersionPerMm("N-BK7", 795);
+    assert.deepEqual(d, { gdd_fs2: 500 + 10 * bk7.gdd_fs2, tod_fs3: 400 + 10 * bk7.tod_fs3 });
   });
 
   test("an unknown material throws", () => {

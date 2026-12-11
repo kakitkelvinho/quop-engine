@@ -4,12 +4,11 @@
  */
 export function findGlass(id: string): Readonly<Glass> | undefined;
 /**
- * Refractive index; null for a material stored only as GDD and TOD.
  * @param {Glass | string} material  a `GLASSES` entry or its id
  * @param {number} lambda_um
- * @returns {number | null}
+ * @returns {number}
  */
-export function refractiveIndex(material: Glass | string, lambda_um: number): number | null;
+export function refractiveIndex(material: Glass | string, lambda_um: number): number;
 /**
  * GDD and TOD of 1 mm of the material.
  * @param {Glass | string} material
@@ -44,21 +43,11 @@ export type GhoshTerms = {
     D: number;
     E_um2: number;
 };
-/**
- * A material with no index fit: its GDD and TOD per mm, valid only near
- * `at_nm`. `dispersionPerMm` returns them at any wavelength.
- */
-export type FixedTerms = {
-    kind: "fixed";
-    gddPerMm_fs2: number;
-    todPerMm_fs3: number;
-    at_nm: number;
-};
 export type Glass = {
     id: string;
     label: string;
     source: string;
-    terms: SellmeierTerms | GhoshTerms | FixedTerms;
+    terms: SellmeierTerms | GhoshTerms;
 };
 export type Dispersion = {
     gdd_fs2: number;
